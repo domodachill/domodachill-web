@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>domodachill</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <!-- 전시용 : 세로 모니터(194:344)에 모바일 화면을 그대로 키워 띄운다.
+
+       사이트는 화면 폭 760px 이하일 때 모바일 화면이 된다. 모니터는 그보다 넓어서
+       그냥 열면 피씨 화면이 나온다. 그래서 폰 폭(PHONE_W)짜리 창(iframe) 안에 사이트를
+       띄우고, 그 창을 모니터 폭에 꽉 차게 키운다. 높이는 모니터 비율대로 따라간다.
+       사이트(index.html·gallery)는 exhibitPixelRatio 를 읽어, 키운 만큼 캔버스를 촘촘히
+       그린다 (안 그러면 그림이 흐릿하게 늘어난다).
+
+       주소 뒤에 붙인 값(?city=서울 같은 것)은 안쪽 사이트로 그대로 넘긴다.
+       가로 화면에서 열면 가운데에 모니터 비율의 세로 기둥으로 띄운다. -->
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+    iframe {
+      position: fixed; top: 0; left: 0;
+      border: 0; display: block;
+      transform-origin: 0 0;
+    }
+  </style>
+</head>
+<body>
+  <iframe id="phone" title="domodachill" allow="fullscreen"></iframe>
+  <script>
+    (function () {
+      var PHONE_W = 390;            // 안쪽 사이트가 보는 화면 폭 (css px, 보통 폰 폭)
+      var RATIO = 194 / 344;        // 모니터 가로 : 세로
+      var frame = document.getElementById('phone');
+      var scale = 1;
+
+      window.exhibitPixelRatio = function () {
+        return scale * (window.devicePixelRatio || 1);
+      };
+
+      function fit() {
+        var H = window.innerHeight;
+        var W = Math.min(window.innerWidth, H * RATIO);
+        scale = W / PHONE_W;
+        frame.style.width = PHONE_W + 'px';
+        frame.style.height = Math.ceil(H / scale) + 'px';
+        frame.style.left = ((window.innerWidth - W) / 2) + 'px';
+        frame.style.transform = 'scale(' + scale + ')';
+      }
+
+      fit();
+      window.addEventListener('resize', fit);
+      frame.addEventListener('load', function () { frame.contentWindow.focus(); });
+      frame.src = '../' + location.search;
+    })();
+  </script>
+</body>
+</html>

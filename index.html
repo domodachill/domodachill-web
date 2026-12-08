@@ -10,6 +10,14 @@
   <meta name="description" content="도모다칠(domodachill) — 7명의 친구가 함께하는 그래픽 디자인 소모임. When Books Fly 하늘을 나는 책">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/css/yeon.css?v=78">
+  <!-- 전시용(exhibit/)이 이 페이지를 폰 크기로 띄워 키울 때, 키운 배율만큼 캔버스를 촘촘히 그린다 -->
+  <script>
+    try {
+      if (parent !== window && parent.exhibitPixelRatio) {
+        Object.defineProperty(window, 'devicePixelRatio', { get: parent.exhibitPixelRatio });
+      }
+    } catch (e) { /* 다른 사이트 안에 걸렸으면 그냥 둔다 */ }
+  </script>
 
   <!-- Adobe Fonts : proxima-nova-hangeul, adobe-garamond-pro -->
   <script>
