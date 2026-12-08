@@ -837,6 +837,12 @@
     perCard: 120,   // 손가락으로 이만큼(px) 쓸면 한 칸 넘어간다
     coast: .32      // 손을 떼고 미끄러지는 기세가 잦아드는 시간 (초)
   };
+  /* 전시용(exhibit/, 세로 모니터) : 펼친 줄이 넘기지 않아도 한 화면에 다 들도록
+     펼치는 만큼 카메라가 뒤로 물러나 작아지고, 접으면 원래 크기로 돌아온다.
+       zoom : 다 펼쳤을 때 맨 앞 연의 배율 (뒤 연들은 원근 때문에 덜 작아진다)
+       x·y  : 다 펼쳤을 때 맨 앞 연이 서는 자리 (LINE.baseX·baseY 대신, 화면 폭·높이 대비) */
+  const EXHIBIT = rootEl.classList.contains('exhibit');
+  const EXHIBIT_LINE = { zoom: .55, x: -.42, y: .28 };
   /* 커서(손가락)가 올라간 뒤 연은 줄에서 옆으로 빼 들듯 오른쪽 위로 살짝 나온다.
      제 면을 따라 나오므로 돌려 세운 줄에서는 비스듬히 뒤로 빠진다 (연 폭 대비) */
   const SLIDE = { x: .36, y: .08 };
@@ -1878,7 +1884,7 @@
        8svh 위)에서 바깥으로 벌어지므로 얼레도 그 점에서 멀어진다 */
     const run = lineMode() ? runShown * S.sp : 0;
     let shiftX = -run * stepX * REEL.frame, shiftY = -run * stepY * REEL.frame;
-    if (zoom !== 1) {
+    if (zoom > 1) {                                  // 전시용으로 물러날 때(< 1)는 손에 쥔 얼레라 그대로
       const st = stage.getBoundingClientRect();
       shiftX += (reelHome[0] - (st.left + st.width / 2)) * (zoom - 1);
       shiftY += (reelHome[1] - (st.top + st.height / 2 - vh * .08)) * (zoom - 1);
@@ -3938,6 +3944,8 @@
     last = now;
     const T = now / 1000;
     drawKiteLine(T, dt);                            // 앞 프레임이 그려진 자리를 먼저 읽는다
+    // 전시용 : 펼친 만큼 물러난다 (EXHIBIT_LINE)
+    if (EXHIBIT && lineMode()) targetZoom = 1 + (EXHIBIT_LINE.zoom - 1) * smoothstep(0, 1, S.sp);
     if (zoom !== targetZoom) {
       zoom += (targetZoom - zoom) * (reduce ? 1 : 1 - Math.exp(-dt * 12));
       if (Math.abs(targetZoom - zoom) < .001) zoom = targetZoom;
@@ -4174,8 +4182,9 @@
     stepYe = line ? stepY : stepY * squeeze;
 
     // 모바일 : 표지는 화면 왼쪽 아래의 '맨 앞 자리' 에 서고, 줄은 거기서 오른쪽 위로 간다
-    S.cx = smooth(S.cx, (line ? vw * LINE.baseX : wantX * squeeze) * S.sp, 0.32, dt, 'ccx');
-    const trainCenterY = line ? vh * lineBaseY() : -stepY * half * squeeze + up + midY * squeeze;
+    const baseX = EXHIBIT ? EXHIBIT_LINE.x : LINE.baseX, baseY = EXHIBIT ? EXHIBIT_LINE.y : lineBaseY();
+    S.cx = smooth(S.cx, (line ? vw * baseX : wantX * squeeze) * S.sp, 0.32, dt, 'ccx');
+    const trainCenterY = line ? vh * baseY : -stepY * half * squeeze + up + midY * squeeze;
     S.cy = smooth(S.cy, trainCenterY * S.sp,
                   0.32, dt, 'ccy');
     /* 줄을 따라 run 칸만큼 앞으로 나온다. 표지를 옮기면 뒤 연들은 표지에서
@@ -4341,9 +4350,16 @@
   };
 
   const ptr = { x: -1, y: -1, on: false };
+  /* 전시용 : 처음 접혀 있는 연은 마우스를 움직이기만 해도 펼쳐진다 (처음 한 번만 —
+     그 뒤엔 눌러서 접고 펼친다). 로고가 돌고 있는 동안의 움직임은 치지 않는다 */
+  let exhibitWoke = !EXHIBIT;
   window.addEventListener('pointermove', e => {
     if (!e.isPrimary) return;
     ptr.x = e.clientX;  ptr.y = e.clientY;  ptr.on = true;
+    if (!exhibitWoke && !rootEl.classList.contains('loading')) {
+      exhibitWoke = true;
+      if (!S.open && S.sp === 0) toggleTrain();
+    }
     onMove(e);
   }, { passive: true });
   /* 손가락은 움직이기 전엔 pointermove 가 없다. 닿는 순간부터 그 자리가

@@ -7,7 +7,7 @@
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <!-- 전시용(exhibit/)이 이 페이지를 폰 크기로 띄워 키울 때, 키운 배율만큼 캔버스를 촘촘히 그린다 -->
 <script>
-try{if(parent!==window&&parent.exhibitPixelRatio)Object.defineProperty(window,'devicePixelRatio',{get:parent.exhibitPixelRatio})}catch(e){}
+try{if(parent!==window&&parent.exhibitPixelRatio){Object.defineProperty(window,'devicePixelRatio',{get:parent.exhibitPixelRatio});document.documentElement.classList.add('exhibit')}}catch(e){}
 </script>
 <style>
 :root{--ink:#424243;--fg:#424243;--mute:rgba(66,66,67,.6);--sky-1:#5361cc;--sky-2:#8fa0e8;--sky-3:#cfd8f5}
@@ -154,6 +154,18 @@ footer{opacity:0}
 header,footer{transition:opacity .6s}
 footer{text-align:center;color:var(--mute);padding:0 0 40px;font-size:12px}
 @media(hover:none){.it:not(.open) .info{display:none}}
+/* ---- 전시용(exhibit/) : 마우스로 보는 큰 세로 모니터 ----
+   칸이 작아 칸 안의 설명은 잘리므로, 마우스가 올라간 칸 아래에 작은 이름표(#tip)를 띄운다.
+   커서는 돋보기 대신 화살표, 스크롤바는 화면과 같이 커지므로 가늘게 */
+.exhibit .it,.exhibit .it.open{cursor:default}
+.exhibit .it:not(.open) .info{display:none}
+.exhibit .tiny .it.open .info{display:block}
+#tip{position:fixed;left:0;top:0;z-index:70;pointer-events:none;padding:3px 6px 4px;background:rgba(0,0,0,.72);color:#fff;font-size:9px;line-height:1.4;letter-spacing:.02em;white-space:nowrap;opacity:0;transition:opacity .15s}
+#tip.on{opacity:1}
+#tip b{display:block;font-weight:600}
+.exhibit::-webkit-scrollbar{width:3px;height:3px;background:transparent}
+.exhibit::-webkit-scrollbar-thumb{background:var(--mute);border-radius:3px}
+@supports not selector(::-webkit-scrollbar){.exhibit{scrollbar-width:thin;scrollbar-color:var(--mute) transparent}}
 </style>
 </head>
 <body>
@@ -192,6 +204,7 @@ footer{text-align:center;color:var(--mute);padding:0 0 40px;font-size:12px}
       </svg></div></div>
 <main id="g"></main>
 <footer id="count"></footer>
+<div id="tip" aria-hidden="true"></div>
 <div id="bar" hidden><b id="mn">0 marked</b><button id="mclear">Clear</button><button id="mcopy">Copy list</button></div>
 <script src="manifest.js"></script>
 <script src="../assets/js/sky.js?v=6"></script>
@@ -208,6 +221,7 @@ const GAP=1;
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 /* ---- edit mode: mark photos to delete (?edit=1). Marks are kept in localStorage and sent to the dev server. ---- */
 const EDIT=new URLSearchParams(location.search).has('edit');
+const EXHIBIT=document.documentElement.classList.contains('exhibit');   // 전시용 : 폰 폭이지만 큰 모니터라 크기 조절은 피씨처럼 (가장 작게 = 전체가 한 화면)
 const marks=new Set(JSON.parse(localStorage.getItem('gal_marks')||'[]'));
 const mkey=it=>it.ty+':'+it.n;
 function pruneMarks(){const ok=new Set(all.map(mkey));[...marks].forEach(k=>{if(!ok.has(k))marks.delete(k)})}
@@ -232,7 +246,7 @@ let Z=0;   // thumbnail size slider (starts at the smallest size): 100 = normal,
 function baseCols(){const w=innerWidth;return w>1400?6:w>1000?5:w>700?4:w>480?3:2}
 const phone=()=>innerWidth<=640;
 function cols(){
-  const b=baseCols(),z=phone()?50+Z/2:Z;   // phones: the smallest size is today's 50% position (lighter on weak devices)
+  const b=baseCols(),z=phone()&&!EXHIBIT?50+Z/2:Z;   // phones: the smallest size is today's 50% position (lighter on weak devices)
   if(z>=100)return b;
   const N=Math.max(tiles.length,1),mx=Math.max(b,Math.min(64,Math.ceil(Math.sqrt(N*(g.clientWidth||innerWidth)/Math.max(300,innerHeight-110)))));
   return Math.max(b,Math.round(b*Math.pow(mx/b,(100-z)/100)));
@@ -386,7 +400,7 @@ let rebuildId=0,holding=false;
 function playVid(v){v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})}
 /* first load: keep the logo intro looping until everything is ready, then let its last pass finish */
 async function boot(){
-  if(phone()){Z=100;zoomEl.value=100}   // phones: start at the normal size (slider at the right)
+  if(phone()&&!EXHIBIT){Z=100;zoomEl.value=100}   // phones: start at the normal size (slider at the right). exhibit: the smallest size
   const root=document.documentElement;let loaded=false;
   build(makeList(),true);
   const ready=waitTiles().then(()=>{loaded=true});
@@ -442,12 +456,30 @@ function drawDates(){
   });
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
-  document.querySelector('nav .on').classList.remove('on');b.classList.add('on');filter=b.dataset.f;dateF='';Z=filter==='all'&&!phone()?0:100;zoomEl.value=Z;   // desktop: All starts at the smallest size, Photo/Video at the normal size; phones: always the normal size (rightmost)
+  document.querySelector('nav .on').classList.remove('on');b.classList.add('on');filter=b.dataset.f;dateF='';Z=EXHIBIT||filter==='all'&&!phone()?0:100;zoomEl.value=Z;   // desktop: All starts at the smallest size, Photo/Video at the normal size; phones: always the normal size (rightmost)
   drawDates();scrollTo(0,0);rebuild()});
 const zoomEl=document.getElementById('zoom');let zq=0;
 zoomEl.oninput=()=>{Z=+zoomEl.value;if(exp>=0){close(exp);exp=-1}if(zq)return;zq=requestAnimationFrame(()=>{zq=0;layout(-1,'init')})};   // snap while dragging: stays smooth with 1000+ tiles
 let rq=0;addEventListener('resize',()=>{if(rq)return;rq=requestAnimationFrame(()=>{rq=0;layout(-1,'resize')})});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&exp>=0)toggle(exp)});
+/* exhibit: the hovered tile's caption floats just below it (above, near the bottom edge), sized to its text */
+if(EXHIBIT){
+  const tip=document.getElementById('tip');let tipOn=null;
+  const hideTip=()=>{tipOn=null;tip.classList.remove('on')};
+  g.addEventListener('pointerover',e=>{
+    const el=e.target.closest('.it');
+    if(!el||el.classList.contains('open')){hideTip();return}
+    if(el===tipOn)return;
+    tipOn=el;tip.innerHTML=el.querySelector('.info').innerHTML;
+    const r=el.getBoundingClientRect(),tw=tip.offsetWidth,th=tip.offsetHeight;
+    const x=Math.min(Math.max(4,r.left),innerWidth-tw-4);
+    let y=r.bottom+4;if(y+th>innerHeight-4)y=Math.max(4,r.top-th-4);
+    tip.style.transform=`translate(${Math.round(x)}px,${Math.round(y)}px)`;tip.classList.add('on');
+  });
+  g.addEventListener('pointerleave',hideTip);
+  g.addEventListener('click',hideTip);
+  addEventListener('scroll',hideTip,{passive:true});
+}
 /* header text follows the sky: light text on a dark (night) sky, dark text on a bright one */
 function tone(){const l=window.SKY&&typeof SKY.lum==='number'?SKY.lum:.68,r=document.documentElement.style;
   r.setProperty('--fg',l<.5?'#fff':'#424243');r.setProperty('--logo-filter',l<.5?'brightness(0) invert(1)':'none');   // wordmark follows the menu colour: white at night, #424243 by day
