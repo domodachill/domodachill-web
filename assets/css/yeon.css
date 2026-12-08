@@ -342,8 +342,8 @@ body {
   pointer-events: none;
   /* 커버가 흰 바탕이라 흰 화면에서 실루엣이 보이도록 (연 전체에 걸면 3D 가 평면화된다) */
   /* --b : 면의 법선과 빛의 각도로 JS 가 매 프레임 넣는 밝기 */
-  filter: drop-shadow(0 12px 22px rgba(20, 40, 70, .22))
-          drop-shadow(0 2px 3px rgba(20, 40, 70, .12))
+  /* 그림자는 한 겹만 (겹마다 화면 크기 흐림이 한 번씩 더 든다) */
+  filter: drop-shadow(0 10px 18px rgba(20, 40, 70, .24))
           brightness(var(--b, 1));
 }
 
@@ -468,8 +468,7 @@ body {
   display: block;
   user-select: none;
   -webkit-user-drag: none;
-  filter: drop-shadow(0 10px 18px rgba(20, 40, 70, .20))
-          drop-shadow(0 2px 3px rgba(20, 40, 70, .10));
+  filter: drop-shadow(0 9px 16px rgba(20, 40, 70, .22));
 }
 
 /* 띠가 매 프레임 다시 그려지는데 포스터까지 같이 다시 그리면 무거운 svg 라
@@ -1110,8 +1109,7 @@ body .skydbg-open {
   width: 200%;
   height: 200%;
   pointer-events: none;
-  filter: drop-shadow(0 10px 18px rgba(20, 40, 70, .20))
-          drop-shadow(0 2px 3px rgba(20, 40, 70, .10));
+  filter: drop-shadow(0 9px 16px rgba(20, 40, 70, .22));
 }
 .kite.flexing > .edge,
 .kite.flexing > .face { visibility: hidden; }

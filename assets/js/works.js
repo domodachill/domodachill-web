@@ -15,7 +15,7 @@
 
 window.WORKS = [
 
-  /* 1 ─ poster1.svg  :  I AM the Cutest Cow (초록) */
+  /* 1 ─ poster1  :  I AM the Cutest Cow (초록) */
   {
     title: '이승은',
     instagram: '@seungeunllee',
@@ -24,7 +24,7 @@ window.WORKS = [
     body:  '작품 설명을 여기에 적으세요.'
   },
 
-  /* 2 ─ poster2.svg  :  indigestion (검정) */
+  /* 2 ─ poster2  :  indigestion (검정) */
   {
     title: '이유진',
     instagram: '@eugenedbwls',
@@ -33,7 +33,7 @@ window.WORKS = [
     body:  '작품 설명을 여기에 적으세요.'
   },
 
-  /* 3 ─ poster3.svg  :  The Cute Cow Is Not Cute Anymore (노랑) */
+  /* 3 ─ poster3  :  The Cute Cow Is Not Cute Anymore (노랑) */
   {
     title: '김민지',
     instagram: '@keemeenzee',
@@ -43,7 +43,7 @@ window.WORKS = [
          + '설명작품설명작품설명작품설명작품설명작품설명작'
   },
 
-  /* 4 ─ poster4.svg  :  Mysterious hat / defeated (회색) */
+  /* 4 ─ poster4  :  Mysterious hat / defeated (회색) */
   {
     title: '도현우',
     instagram: '@dohyeonwoo',
@@ -52,7 +52,7 @@ window.WORKS = [
     body:  '작품 설명을 여기에 적으세요.'
   },
 
-  /* 5 ─ poster5.svg  :  처방전 (흰색) */
+  /* 5 ─ poster5  :  처방전 (흰색) */
   {
     title: '구나영',
     instagram: '@9ooraphic',
@@ -61,7 +61,7 @@ window.WORKS = [
     body:  '작품 설명을 여기에 적으세요.'
   },
 
-  /* 6 ─ poster6.svg  :  Cute Cow Eyes Sugar (파랑) */
+  /* 6 ─ poster6  :  Cute Cow Eyes Sugar (파랑) */
   {
     title: '최수빈',
     instagram: '@choesoovin',
@@ -70,7 +70,7 @@ window.WORKS = [
     body:  '작품 설명을 여기에 적으세요.'
   },
 
-  /* 7 ─ poster7.svg  :  Suddenly (노란 용) */
+  /* 7 ─ poster7  :  Suddenly (노란 용) */
   {
     title: '이원우',
     instagram: '@lleewonwoo',

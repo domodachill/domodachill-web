@@ -106,6 +106,8 @@
       const canvas = document.createElement('canvas');
       canvas.className = 'sky-fx sky-fx--' + depth;
       canvas.setAttribute('aria-hidden', 'true');
+      canvas.width = canvas.height = 0;            // 비·눈이 올 때만 키운다 (backing)
+      canvas.style.visibility = 'hidden';
       host.append(canvas);
       return { canvas, ctx: canvas.getContext('2d') };
     });
@@ -129,19 +131,15 @@
     paint.fillRect(0, 0, spriteSize, spriteSize);
 
     const perspective = 1500;
-    let W = 0, H = 0;
+    let W = 0, H = 0, dpr = 1;
     let kind = 'clear', rate = 0, wind = 0;
     let bits = [], raf = 0, last = 0;
 
     function size() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       W = layers[0].canvas.clientWidth;
       H = layers[0].canvas.clientHeight;
-      for (const { canvas, ctx } of layers) {
-        canvas.width = Math.round(W * dpr);
-        canvas.height = Math.round(H * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      }
+      if (raf) backing(true);
       bits = [];
       fill();
       run(rate > 0 && !document.hidden);
@@ -217,15 +215,27 @@
       raf = requestAnimationFrame(step);
     }
 
+    /* 화면 가득한 캔버스 두 장은 비어 있어도 매 프레임 합성되고 메모리도 크게 잡는다.
+       비·눈이 그치면 크기를 0 으로 비우고 숨겼다가, 다시 내릴 때 화면 크기로 되살린다 */
+    function backing(on) {
+      for (const { canvas, ctx } of layers) {
+        canvas.style.visibility = on ? '' : 'hidden';
+        canvas.width = on ? Math.round(W * dpr) : 0;
+        canvas.height = on ? Math.round(H * dpr) : 0;
+        if (on) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+    }
+
     function run(on) {
       if (on && !raf) {
+        backing(true);
         last = performance.now();
         raf = requestAnimationFrame(step);
       }
       if (!on && raf) {
         cancelAnimationFrame(raf);
         raf = 0;
-        for (const { ctx } of layers) ctx.clearRect(0, 0, W, H);
+        backing(false);
       }
     }
 
