@@ -207,10 +207,7 @@
       return;
     }
     if (button === galleryToggle) {
-      selectMenu(null);
-      if (mobileMenu.matches) closeMobileMenu();
-      loadPosters();
-      openWork(0, mobileMenu.matches ? menuToggle : galleryToggle);
+      window.location.href = 'https://domodachill.github.io/domodachill-web/gallery/';
       return;
     }
     const opening = button.getAttribute('aria-expanded') !== 'true';
