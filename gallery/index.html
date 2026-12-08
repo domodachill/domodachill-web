@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>domodachill — archive</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <style>
 :root{--ink:#424243;--fg:#424243;--mute:rgba(66,66,67,.6);--sky-1:#5361cc;--sky-2:#8fa0e8;--sky-3:#cfd8f5}
 *{box-sizing:border-box;margin:0}
@@ -126,7 +127,6 @@ html.intro{overflow:hidden}
 }
 
 .sky-fx--far { z-index: 0; }
-.sky-fx--far{z-index:0}
 
 #sky{position:fixed;inset:0;z-index:0;pointer-events:none}
 .info{position:absolute;left:0;right:0;bottom:0;padding:22px 10px 8px;color:#fff;font-size:11px;line-height:1.45;letter-spacing:.03em;background:linear-gradient(transparent,#000a);transform:translateY(105%);transition:transform .35s cubic-bezier(.2,.8,.2,1);pointer-events:none;z-index:2}
@@ -134,7 +134,8 @@ html.intro{overflow:hidden}
 .info b{font-weight:600;display:block;font-size:12px}
 .x{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:0;background:none;color:#fff;text-shadow:0 1px 5px rgba(0,0,0,.55);display:none;place-items:center;font-size:18px;z-index:3}
 .it.open .x{display:grid}
-body:not(.ready) header,body:not(.ready) /* ---- edit mode (?edit=1): mark photos to delete ---- */
+body:not(.ready) header{opacity:0}
+/* ---- edit mode (?edit=1): mark photos to delete ---- */
 .mk{position:absolute;top:6px;left:6px;width:26px;height:26px;border-radius:0;background:none;color:#fff;text-shadow:0 1px 5px rgba(0,0,0,.55);display:grid;place-items:center;font-size:17px;z-index:4;cursor:pointer;opacity:.0;transition:opacity .2s,background .2s}
 .it:hover .mk,.it.open .mk,.it.marked .mk{opacity:1}
 @media(hover:none){.mk{opacity:1;width:30px;height:30px}}
@@ -153,7 +154,7 @@ footer{text-align:center;color:var(--mute);padding:0 0 40px;font-size:12px}
 </head>
 <body>
 <header>
-  <h1><a href="../yeon.html" aria-label="domodachill"><img class="wm" src="logo.svg" alt="domodachill"></a></h1>
+  <h1><a href="../" aria-label="domodachill"><img class="wm" src="logo.svg" alt="domodachill"></a></h1>
   <label id="zoomw" title="thumbnail size"><input type="range" id="zoom" min="0" max="100" value="0" aria-label="thumbnail size"></label>
   <nav><button class="on" data-f="all">All</button><button data-f="img">Photo</button><button data-f="vid">Video</button></nav>
   <div id="dates" hidden></div>
@@ -189,7 +190,7 @@ footer{text-align:center;color:var(--mute);padding:0 0 40px;font-size:12px}
 <footer id="count"></footer>
 <div id="bar" hidden><b id="mn">0 marked</b><button id="mclear">Clear</button><button id="mcopy">Copy list</button></div>
 <script src="manifest.js"></script>
-<script src="../assets/js/sky.js?v=4"></script>
+<script src="../assets/js/sky.js?v=6"></script>
 <script src="../assets/js/weather.js?v=3"></script>
 <script src="../assets/js/intro.js"></script>
 <script>

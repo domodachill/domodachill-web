@@ -207,7 +207,7 @@
       return;
     }
     if (button === galleryToggle) {
-      window.location.href = 'https://domodachill.github.io/domodachill-web/gallery/';
+      window.location.href = 'gallery/';             // 같은 사이트 안의 갤러리 (어디에 올려도 따라간다)
       return;
     }
     const opening = button.getAttribute('aria-expanded') !== 'true';
@@ -219,7 +219,7 @@
     button.addEventListener('click', closeMenuPanel);
   });
 
-  /* 꼬리는 yeon.html 에서 뺐다. 그 svg 가 없으면 꼬리에 관한 것은
+  /* 꼬리는 index.html 에서 뺐다. 그 svg 가 없으면 꼬리에 관한 것은
      만들지도, 계산하지도, 그리지도, 잡히지도 않는다.
      마크업을 되살리면 아래 코드가 그대로 다시 돈다. */
   const HAS_TAIL = !!document.getElementById('tail');

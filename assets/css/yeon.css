@@ -811,7 +811,7 @@ body {
   paint-order: stroke;
 }
 
-/* 꼬리 — 지금은 yeon.html 에서 빼 두었다.
+/* 꼬리 — 지금은 index.html 에서 빼 두었다.
    다시 달면 펼치는 정도(--sp)에 맞춰 같이 따라 나온다 */
 .tail {
   filter: drop-shadow(0 8px 16px rgba(20, 40, 70, .18));
