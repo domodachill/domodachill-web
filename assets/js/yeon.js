@@ -743,7 +743,8 @@
   /* tail1~7 : 포스터마다 아래에 매달리는 꼬리 그림. 포스터와 같은 폭(210.59)이고
      왼쪽 절반과 오른쪽 절반에 한 가닥씩 그려져 있다 (구슬, 비눗방울, 털, 별 …).
      null = 꼬리도 설명창도 없는 칸 (뒤표지).  silver : 은색 천처럼 빛을 받아 번쩍인다 (SILVER) */
-  const TAILS = [{ src: 'yeon/tail1.svg' }, { src: 'yeon/tail2.svg' }, { src: 'yeon/tail3.svg' },
+  // tail3 은 털 다각형이 수천 개라 svg 대신 같은 크기 비율의 png 를 쓴다
+  const TAILS = [{ src: 'yeon/tail1.svg' }, { src: 'yeon/tail2.svg' }, { src: 'yeon/tail3.png' },
                  { src: 'yeon/tail4.svg' }, { src: 'yeon/tail5.svg' }, { src: 'yeon/tail6.svg' },
                  { src: 'yeon/tail7.svg', silver: true }, null];
   // bw·x : 그림을 다 굽기 전, 또는 굽지 못했을 때 가닥이 매달리는 자리
@@ -1402,12 +1403,17 @@
   };
   const bakeTail = async ({ src, silver }) => {
     const pw = Math.round(RIB.w * TAIL_PX), ph = Math.round(RIB.h * TAIL_PX);
-    const doc = new DOMParser().parseFromString(await (await fetch(src)).text(), 'image/svg+xml');
-    // 크기가 박혀 있지 않은 svg 는 캔버스에 못 그리거나 작게 그려 흐려지는 브라우저가 있다
-    doc.documentElement.setAttribute('width', pw);
-    doc.documentElement.setAttribute('height', ph);
-    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(doc)],
-                                             { type: 'image/svg+xml' }));
+    // png 같은 비트맵 꼬리는 그대로 그린다. 꼬리와 같은 비율이면 크기는 상관없다
+    let url = src, made = false;
+    if (/\.svg$/i.test(src)) {
+      const doc = new DOMParser().parseFromString(await (await fetch(src)).text(), 'image/svg+xml');
+      // 크기가 박혀 있지 않은 svg 는 캔버스에 못 그리거나 작게 그려 흐려지는 브라우저가 있다
+      doc.documentElement.setAttribute('width', pw);
+      doc.documentElement.setAttribute('height', ph);
+      url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(doc)],
+                                         { type: 'image/svg+xml' }));
+      made = true;
+    }
     try {
       const im = new Image();
       im.src = url;
@@ -1448,7 +1454,7 @@
         return out;
       }));
     } finally {
-      URL.revokeObjectURL(url);
+      if (made) URL.revokeObjectURL(url);
     }
   };
   // 굽지 못하면 (그림을 캔버스에서 읽지 못하는 브라우저) svg 를 그대로 반씩 잘라 쓴다
