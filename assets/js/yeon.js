@@ -761,6 +761,11 @@
      구슬·별·하트가 그만큼 눌리면 그림이 거의 사라져서 덜 줄인다 */
   const TAIL_TWIST = .45;
   const TUCK = 24;          // 맨 윗마디를 천 속으로 물려 두는 깊이 (연이 휘어도 틈이 안 뜬다)
+  /* 펼쳤을 때 꼬리 자리 (연 폭 배수).
+       TAIL_LEN   : 칸 아랫단에서 꼬리 끝까지. 그림 높이(RIB.h)에 바람에 늘어지는 몫 10% 를 더했다
+       TAIL_BELOW : 앞쪽 꼬리 끝이 맨 앞 표지 아랫단보다 더 내려가는 만큼 (measureTrain 이 남겨 둔다)
+     EDGE_Y : 꼬리 끝·맨 뒤 연과 화면 위·아래 끝 사이에 남길 틈 (화면 높이 비율) */
+  const TAIL_LEN = RIB.h / RIB.w * 1.1, TAIL_BELOW = .75, EDGE_Y = .03;
   const PERSP = 1500;                                 // yeon.css 의 perspective 와 같게
   const RN = 9, RSEG = RIB.h / (RN - 1);
   const RIM = 2;            // 띠를 천 끝에서 들여 두는 몫 (폭의 1%)
@@ -1649,7 +1654,10 @@
     const n = cars.length;
     const idealX = CAR.stepX * kwPx, idealY = -CAR.stepY * kwPx;
     const roomX = Math.max(60, vw * 0.88 - kwPx);
-    const roomY = Math.max(60, vh * 0.88 - kwPx * 1.41 * 1.15);
+    /* 세로로는 앞쪽 칸 아래로 늘어지는 꼬리 몫도 남긴다 (표지 아랫단보다
+       연 폭의 TAIL_BELOW 배쯤 더 내려간다). 안 남기면 펼쳤을 때 앞쪽 꼬리
+       끝이 화면 아래로 잘려 나간다 */
+    const roomY = Math.max(60, vh * 0.88 - kwPx * 1.41 * 1.15 - kwPx * TAIL_BELOW);
     // 가로·세로 각각 남는 만큼 벌린다. 다만 너무 납작해지지 않게 바닥을 둔다.
     const kx = Math.min(1, roomX / (idealX * n));
     const ky = Math.max(Math.min(1, roomY / (idealY * n)), kx * 0.38);
@@ -2349,10 +2357,19 @@
       if (q.bottom > b) b = q.bottom;
     };
     add(kite);                                      // 맨 앞 연
-    for (const c of cars) add(c.el);                // 포스터와 뒤표지
+    // 꼬리 끝 : 칸 아랫단에서 꼬리 길이만큼 (칸이 작아 보이는 만큼 꼬리도 짧다)
+    let tb = -Infinity;
+    for (const c of cars) {
+      add(c.el);                                    // 포스터와 뒤표지
+      if (c.bare) continue;
+      const q = c.el.getBoundingClientRect();
+      if (q.width) tb = Math.max(tb, q.bottom + q.width * TAIL_LEN);
+    }
     if (!isFinite(l)) return;                       // 아직 아무것도 안 그려졌다
 
-    // 띠(꼬리 리본)는 넣지 않는다 — 넣으면 그림이 화면 위로 밀려 올라간다
+    /* 한가운데는 연들로만 잡는다 — 꼬리까지 넣어 가운데를 잡으면 그림이
+       화면 위로 밀려 올라간다. 다만 꼬리 끝이 아래로 잘리면 잘리지 않을
+       만큼만 올린다 (그래도 맨 뒤 연이 위로 나가지 않는 데까지) */
     /* ↓ 여기 숫자가 '자리를 찾아가며 앞뒤로 오가는 정도' 다.
          0.8  처음에 넣었던 값 — 눈에 띄게 왔다갔다 한다
          0.6  그 다음 값 — 한두 번 가볍게 오간다
@@ -2363,7 +2380,30 @@
        한없이 커지면서(재 보니 -202 → -418) 결국 표지가 화면 밖으로 나간다. */
     const cap = vw * 0.25;
     midTX = clamp(midTX - 0.8 * ((l + r) / 2 - vw / 2 - (S.x + S.jx)), -cap, cap);
-    midTY = clamp(midTY - 0.8 * ((t + b) / 2 - vh / 2 - (S.y + S.jy)), -vh * 0.25, vh * 0.25);
+    const ry = S.y + S.jy;                          // 흘러다니는 몫은 빼고 본다
+    midTY = clamp(midTY + 0.8 * keepTails(t - ry - vh / 2, b - ry - vh / 2, tb - ry - vh / 2),
+                  -vh * 0.25, vh * 0.25);
+  };
+
+  /* 모바일 사선 줄에서 맨 앞 칸이 서는 높이. 넘겨 앞으로 온 칸의 꼬리 끝이
+     화면 아래 여백 안에 들도록, 화면이 낮으면 LINE.baseY 보다 올려 세운다.
+     돌려 세운 칸은 원근 때문에 꼬리가 5% 남짓 길어 보여 그만큼 더 잡는다 */
+  const lineBaseY = () =>
+    Math.min(LINE.baseY,
+             0.5 - EDGE_Y - CFG.roamY - kwPx * (1.41033 / 2 + TAIL_LEN) * 1.05 / vh);
+
+  /* 세로 보정량 : 연들의 위·아래(t·b)를 한가운데로 모으되, 꼬리 끝(tb)이
+     화면 아래 여백 안에 들 때까지는 더 올린다. 맨 뒤 연이 위 여백을
+     넘지 않는 데서 멈춘다. 둘 다 여백 안에 못 들 만큼 화면이 낮으면
+     맨 뒤 연 꼭대기부터 꼬리 끝까지를 한가운데 둬서 모자란 몫을 위아래로
+     나눈다. 모두 화면 한가운데가 0 인 좌표 */
+  const keepTails = (t, b, tb) => {
+    const mid = -(t + b) / 2;
+    if (!isFinite(tb)) return mid;
+    const edge = vh * (0.5 - EDGE_Y - CFG.roamY);
+    // lo 보다 더 올리면 맨 뒤 연이 위로, hi 보다 덜 올리면 꼬리 끝이 아래로 여백을 넘는다
+    const lo = -edge - t, hi = edge - tb;
+    return lo <= hi ? clamp(mid, lo, hi) : (lo + hi) / 2;
   };
 
   /* 줄 전체를 화면에 맞춰 좁히는 계산 (아래 프레임 쪽과 aimCenter 가 같이 쓴다).
@@ -2399,6 +2439,7 @@
       let py = -stepY * n * 0.5 * fit.squeeze + lift + midTY * fit.squeeze;
       let pw = 1;
       let l = px - kwPx / 2, r = px + kwPx / 2, t = py - coverH / 2, b = py + coverH / 2;
+      let tb = -Infinity;
       for (let i = 0; i < n; i++) {
         const wide = 1 + (zHead + zStep * i) / PERSP;
         px = (px / pw + sx) * wide;
@@ -2407,9 +2448,10 @@
         const mag = 1 / wide;                    // 뒤로 물러난 만큼 작아 보인다
         l = Math.min(l, px - kwPx * mag / 2);  r = Math.max(r, px + kwPx * mag / 2);
         t = Math.min(t, py - sheetH * mag / 2); b = Math.max(b, py + sheetH * mag / 2);
+        if (!cars[i].bare) tb = Math.max(tb, py + sheetH * mag / 2 + kwPx * mag * TAIL_LEN);
       }
       midTX = clamp(midTX - (l + r) / 2, -vw * 0.25, vw * 0.25);   // 화면 한가운데가 0
-      midTY = clamp(midTY - (t + b) / 2, -vh * 0.25, vh * 0.25);
+      midTY = clamp(midTY + keepTails(t, b, tb), -vh * 0.25, vh * 0.25);
     }
     midX = midTX;  midY = midTY;        // 아직 접혀 있어 보이지 않으니 바로 반영
   };
@@ -4102,7 +4144,7 @@
 
     // 모바일 : 표지는 화면 왼쪽 아래의 '맨 앞 자리' 에 서고, 줄은 거기서 오른쪽 위로 간다
     S.cx = smooth(S.cx, (line ? vw * LINE.baseX : wantX * squeeze) * S.sp, 0.32, dt, 'ccx');
-    const trainCenterY = line ? vh * LINE.baseY : -stepY * half * squeeze + up + midY * squeeze;
+    const trainCenterY = line ? vh * lineBaseY() : -stepY * half * squeeze + up + midY * squeeze;
     S.cy = smooth(S.cy, trainCenterY * S.sp,
                   0.32, dt, 'ccy');
     /* 줄을 따라 run 칸만큼 앞으로 나온다. 표지를 옮기면 뒤 연들은 표지에서
