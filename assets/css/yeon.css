@@ -925,7 +925,7 @@ body {
    오른쪽은 시계 방향(실 풀기), 왼쪽은 반시계 방향(실 감기). 테두리를 잡고 돌린다.
    접혀 있는 동안 지금 돌릴 수 있는 쪽 하나만 뜬다 — yeon.js 가 data-turn 에
    out(감겨 있다 → 풀기) · in(다 풀었다 → 감기) 을 준다. 숨 쉬듯 짙어졌다 옅어진다.
-   나타나고 사라지는 건 stroke-opacity, 숨 쉬는 건 opacity 로 따로 움직인다 */
+   나타나고 사라지는 건 stroke-opacity, 숨 쉬는 건 opacity (yeon.js 가 프레임마다) 로 따로 움직인다 */
 .reel-turn {
   position: absolute;
   inset: 0;
@@ -939,22 +939,18 @@ body {
   stroke-linecap: round;
   stroke-linejoin: round;
   filter: drop-shadow(0 1px 3px rgb(24 34 54 / .35));
+  opacity: .8;
 }
 .reel-turn path {
   stroke-opacity: 0;
   transition: stroke-opacity 500ms ease;
-  animation: reel-turn 2.6s ease-in-out infinite;
-}
-@keyframes reel-turn {
-  0%, 100% { opacity: .45; }
-  50%      { opacity: 1; }
 }
 .reel[data-turn="out"] .reel-turn-cw,
 .reel[data-turn="in"] .reel-turn-ccw { stroke-opacity: 1; }
 
 /* 눌러 보라는 알림 : 얼레가 숨 쉬듯 커졌다 작아질 때(--pulse) 커지기 시작할 때마다
-   가운데에서 동그란 물결이 하나 퍼져 테두리 너머로 사라진다. 박자(--beat, --beat-at)는
-   yeon.js 가 얼레의 숨과 맞춰 준다. yeon.js 가 .invite 를 붙였을 때만. 좌표는 얼레 가운데 = 0,0 */
+   가운데에서 동그란 물결이 하나 퍼져 테두리 너머로 사라진다. 물결의 크기와 짙기는
+   yeon.js 가 얼레의 숨에 맞춰 프레임마다 준다. yeon.js 가 .invite 를 붙였을 때만. 좌표는 얼레 가운데 = 0,0 */
 .reel-tap {
   position: absolute;
   inset: 0;
@@ -976,22 +972,12 @@ body {
   transform-box: view-box;
   transform-origin: 0 0;
 }
-.reel.invite .reel-tap-ring { animation: reel-tap-ring 1.25s ease-out var(--beat-at, 0s) infinite; }
-/* 실패 둘레(반지름 17)에서 나와 테두리(30)를 지나 바깥 하늘(47)에서 사라진다 */
-@keyframes reel-tap-ring {
-  0%   { transform: scale(1.6); opacity: 0; }
-  6%   { transform: scale(1.9); opacity: 1; }
-  45%  { opacity: .75; }
-  80%  { transform: scale(5.2); opacity: 0; }
-  100% { transform: scale(5.2); opacity: 0; }
-}
 /* 넓은 화면에선 메뉴 글씨(22px)에 맞춰 조금 키운다 */
 @media (min-width: 761px) {
   .reel { --reel-c: 140px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .reel-turn path { animation: none; opacity: .8; }
-  .reel.invite .reel-tap-ring { animation: none; opacity: .8; transform: scale(3.8); }
+  .reel.invite .reel-tap-ring { opacity: .8; transform: scale(3.8); }
 }
 /* 메뉴나 설명창이 떠 있을 때는 걷어 둔다 */
 .sky:has(.menu-toggle[aria-expanded="true"], .info-panel:not([inert]), .work[open]) > :is(.reel, .kite-line) {

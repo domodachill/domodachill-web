@@ -746,9 +746,10 @@
   /* tail1~7 : 포스터마다 아래에 매달리는 꼬리 그림. 포스터와 같은 폭(210.59)이고
      왼쪽 절반과 오른쪽 절반에 한 가닥씩 그려져 있다 (구슬, 비눗방울, 털, 별 …).
      null = 꼬리도 설명창도 없는 칸 (뒤표지) */
-  // tail2·tail3 은 svg 가 무거워 (그라데이션·털 다각형 수천 개) 같은 크기 비율의 비트맵을 쓴다
+  // tail2·tail3 은 svg 가 무거워 (그라데이션·털 다각형 수천 개) 같은 크기 비율의 비트맵을 쓴다.
+  // 그림을 바꾸면 ?v= 를 올려 브라우저에 남은 예전 그림을 버리게 한다
   const TAILS = [{ src: 'yeon/tail1.svg' }, { src: 'yeon/tail2.webp' }, { src: 'yeon/tail3.png' },
-                 { src: 'yeon/tail4.svg' }, { src: 'yeon/tail5.svg' }, { src: 'yeon/tail6.svg' },
+                 { src: 'yeon/tail4.svg' }, { src: 'yeon/tail5.svg' }, { src: 'yeon/tail6.svg?v=2' },
                  { src: 'yeon/tail7.svg' }, null];
   // bw·x : 그림을 다 굽기 전, 또는 굽지 못했을 때 가닥이 매달리는 자리
   const RIB = { w: 210.59, h: 257.59, bw: 20.7, x: [0, 189.89] };
@@ -1384,7 +1385,7 @@
     const pw = Math.round(RIB.w * TAIL_PX), ph = Math.round(RIB.h * TAIL_PX);
     // png 같은 비트맵 꼬리는 그대로 그린다. 꼬리와 같은 비율이면 크기는 상관없다
     let url = src, made = false;
-    if (/\.svg$/i.test(src)) {
+    if (/\.svg(\?|$)/i.test(src)) {
       const doc = new DOMParser().parseFromString(await (await fetch(src)).text(), 'image/svg+xml');
       // 크기가 박혀 있지 않은 svg 는 캔버스에 못 그리거나 작게 그려 흐려지는 브라우저가 있다
       doc.documentElement.setAttribute('width', pw);
@@ -1837,6 +1838,14 @@
 
   /* 눌러 보라는 알림과 돌리는 방향 화살표 — 접혀 있는 동안 */
   let pokedAt = performance.now(), inviting = false, turnCue = null;
+  /* 화살표가 숨 쉬는 것과 물결은 css 애니메이션 대신 여기(프레임마다)에서 움직인다.
+     css 애니메이션은 화면 주사율(120Hz)대로 돌아 화면 전체를 그만큼 다시 합성하게
+     만들고, svg 라서 그림자까지 매번 새로 그린다 — 연이 다 그려진 프레임에 얹어
+     한 번에 그리게 한다 */
+  const reelTurn = reel?.querySelector('.reel-turn');
+  const tapRing = reel?.querySelector('.reel-tap-ring');
+  let ringShown = false;
+  const lerpEase = (a, b, u) => a + (b - a) * (1 - (1 - u) ** 1.7);    // css 의 ease-out 쯤
   const poke = () => { pokedAt = performance.now(); };
   for (const type of ['pointerdown', 'pointerup', 'wheel', 'keydown'])
     window.addEventListener(type, poke, { capture: true, passive: true });
@@ -1894,9 +1903,18 @@
                 && quiet > (full ? REEL.inviteFull : REEL.invite);
     if (invite !== inviting) {
       inviting = invite;
-      // 물결은 얼레가 커지기 시작할 때마다 하나씩 — css 애니메이션의 박자를 맞춰 준다
-      if (invite) reel.style.setProperty('--beat-at', `${(-(T % REEL.beat)).toFixed(3)}s`);
       reel.classList.toggle('invite', invite);
+    }
+    /* 물결은 얼레가 커지기 시작할 때마다 하나씩 (박자 = 얼레의 숨).
+       실패 둘레(반지름 17)에서 나와 테두리(30)를 지나 바깥 하늘(47)에서 사라진다 */
+    if (tapRing && !reduce && (invite || ringShown)) {
+      const q = (T % REEL.beat) / REEL.beat;
+      const sc = q < .06 ? lerpEase(1.6, 1.9, q / .06) : q < .8 ? lerpEase(1.9, 5.2, (q - .06) / .74) : 5.2;
+      const op = !invite ? 0 : q < .06 ? lerpEase(0, 1, q / .06) : q < .45 ? lerpEase(1, .75, (q - .06) / .39)
+               : q < .8 ? lerpEase(.75, 0, (q - .45) / .35) : 0;
+      tapRing.style.transform = `scale(${sc.toFixed(3)})`;
+      tapRing.style.opacity = op.toFixed(3);
+      ringShown = invite;
     }
     reelPulse = smooth(reelPulse, invite && !reduce ? 1 : 0, .35, dt, 'reelPulse');
     if (reelPulse < 1e-3 && !invite) reelPulse = 0;
@@ -1905,6 +1923,11 @@
     if (cue !== turnCue) {
       turnCue = cue;
       reel.dataset.turn = cue;
+    }
+    // 화살표는 숨 쉬듯 짙어졌다 옅어진다 (2.6초에 한 번)
+    if (reelTurn && cue && !reduce) {
+      const q = (T % 2.6) / 2.6, u = q < .5 ? q * 2 : 2 - q * 2;
+      reelTurn.style.opacity = (.45 + .55 * u * u * (3 - 2 * u)).toFixed(3);
     }
     const beat = .5 - .5 * Math.cos(T * Math.PI * 2 / REEL.beat);
     const scale = 1 + REEL.pulse[0] * reelPulse * beat;
@@ -3772,7 +3795,7 @@
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices);
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
-        clothPanel.classList.add('has-cloth');
+        if (!clothPanel.classList.contains('has-cloth')) clothPanel.classList.add('has-cloth');
       };
       // 닫혀 있는 동안 미리 찍어 두면 날아 들어오는 첫 장면부터 글이 천에 있다.
       draw.prepare = () => {
@@ -3787,7 +3810,9 @@
       const flight = flagFlights.get(clothPanel);
       if (!drawFabric || !flagMotion.matches || (clothPanel.inert && !flight) ||
           clothContent.scrollHeight > clothContent.clientHeight) {
-        clothPanel.classList.remove('has-cloth');
+        /* 이미 빠져 있으면 건드리지 않는다. 같은 값이어도 class 를 고쳐 쓰면
+           sky.js 의 MutationObserver 가 매 프레임 하늘 가장자리 색을 다시 잰다 */
+        if (clothPanel.classList.contains('has-cloth')) clothPanel.classList.remove('has-cloth');
         trailingWind = 0;
         lastFrame = 0;
         gripX = hemY = null;
@@ -4245,8 +4270,8 @@
         }
       }
       if (mobileSwipe?.scrolling) {
-        // 손가락을 위로 올리면 줄이 앞으로 다가온다 (다음 연이 맨 앞 자리로)
-        const step = -(e.clientY - mobileSwipe.lastY) / LINE.perCard;
+        // 손가락을 아래로 내리면 줄이 앞으로 다가온다 (뒤 연을 끌어 내리듯 다음 연이 맨 앞 자리로)
+        const step = (e.clientY - mobileSwipe.lastY) / LINE.perCard;
         runTarget = clamp(runTarget + step, 0, runMax());
         const nowT = performance.now();
         const dtm = Math.max(8, nowT - mobileSwipe.t);
@@ -4372,7 +4397,8 @@
     const units = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? vh : 1;
     if (lineMode()) {
       runVel = 0;
-      runTarget = clamp(runTarget + e.deltaY * units / LINE.perCard, 0, runMax());
+      // 손가락으로 쓸 때와 같은 쪽 (트랙패드로 아래로 쓸면 다음 연이 다가온다)
+      runTarget = clamp(runTarget - e.deltaY * units / LINE.perCard, 0, runMax());
       return;
     }
     const delta = clamp(e.deltaY * units, -160, 160);
