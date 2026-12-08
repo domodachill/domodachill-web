@@ -1346,38 +1346,29 @@
                hov: 1, fx: 0, fy: 0, seed: i * 7.31, ...hand };
     }
 
-    /* 띠는 한 가닥마다 따로 <svg> 를 쓴다. 연이 펄럭이면 띠가 매달린
+    /* 띠는 한 가닥마다 따로 캔버스를 쓴다. 연이 펄럭이면 띠가 매달린
        자리도 같이 출렁이는데(아래 ribWarp), 그 양이 왼쪽 가닥과 오른쪽
        가닥이 서로 달라서 — 결이 가로로 흐르니까 — 한 면에 같이 올려
        두면 한쪽은 반드시 어긋난다.
-       가닥 하나는 조각(parts) 여럿으로 이뤄진다. 조각마다 꼬리 그림의
-       가로 한 칸만 보이게 잘라 두고(안쪽 <svg> 의 뷰포트), 바깥 <g> 를
-       줄의 그 자리에 맞춰 기울인다. 0번 조각은 천 속으로 물려 두는 몫이다.
-       그림을 다 굽기 전에는 가려 둔다 (bakeTail · dressRib). */
+       가닥 하나는 조각 여럿으로 그린다. 조각마다 꼬리 그림의 가로 한 칸을
+       줄의 그 자리에 맞춰 기울여 찍는다 (drawRib). 0번 조각은 천 속으로
+       물려 두는 몫이다.
+       예전에는 조각마다 svg 요소를 두고 매 프레임 속성을 고쳤는데, 띠 14
+       가닥에 요소가 2천 개라 그것만으로 프레임마다 5ms 가 들었다.
+       그림을 다 굽기 전에는 아무것도 그리지 않는다 (bakeTail · dressRib). */
     const ribs = RIB.x.map((x0, k) => {
-      const svg = document.createElementNS(SVGNS, 'svg');
-      svg.setAttribute('class', 'rib');
-      svg.setAttribute('viewBox', `0 0 ${RIB.w} ${RIB.h}`);
-      svg.style.visibility = 'hidden';
+      const canvas = document.createElement('canvas');
+      canvas.className = 'rib';
+      canvas.width = canvas.height = 1;
+      el.appendChild(canvas);
       // 은색 천은 조각마다 밝기가 달라 조각이 굵으면 경계가 줄무늬로 드러난다 → 더 잘게
-      const sub = TAILS[i].silver ? SILVER.sub : RSUB, parts = [];
-      for (let m = 0; m <= sub * (RN - 1); m++) {
-        const g = document.createElementNS(SVGNS, 'g');
-        const view = document.createElementNS(SVGNS, 'svg');
-        const image = document.createElementNS(SVGNS, 'image');
-        image.setAttribute('preserveAspectRatio', 'none');
-        view.appendChild(image);
-        g.appendChild(view);
-        svg.appendChild(g);
-        parts.push({ g, view, image });
-      }
-      el.appendChild(svg);
+      const sub = TAILS[i].silver ? SILVER.sub : RSUB;
       const cx = x0 + RIB.bw / 2, rope = [], node = [];
       for (let n = 0; n < RN; n++) {
         rope.push({ x: cx, y: n * RSEG, ox: cx, oy: n * RSEG });
         node.push({ x: 0, y: 0, nx: 1, ny: 0, w: 1, fc: 1, fs: 0, fr: 0 });
       }
-      return { svg, parts, sub, rope, node, cx };
+      return { canvas, ctx: null, side: null, sub, rope, node, cx, W: 0, H: 0, res: 0 };
     });
     train.appendChild(el);
     return { el, img, ribs, bare: false, x: 0, y: 0, z: 0, rotZ: 0, hov: 1,
@@ -1388,18 +1379,24 @@
      svg 를 띠 조각마다 그대로 그리면 (tail3 은 다각형이 4천 개다) 매 프레임
      수십 번 다시 그려야 해서 무겁다. 한 번 비트맵으로 구워 두고, 왼쪽·오른쪽
      가닥이 실제로 그려진 폭을 재서 그 한가운데를 줄이 매달릴 자리(cx)로 쓴다.
-     가닥마다 { href, ix0, ix1 : 비트맵이 놓이는 가로 범위,
+     가닥마다 { bmp : 비트맵,  k : 꼬리 단위당 비트맵 픽셀,
+                ix0 : 비트맵 왼쪽 끝이 놓이는 자리,
                 x0, x1 : 보이게 둘 가로 범위,  cx : 매달리는 자리 } (꼬리 좌표)
      은색 천이면 빛을 받은 판(glint)과 빛을 등진 판(shade)을 하나씩 더 굽는다.
      둘 다 무늬(줄무늬 그라데이션)는 그대로 두고 밝기만 옮긴 것이다. */
-  const toneTail = async (side, fn) => {
-    const ctx = side.getContext('2d');
-    const img = ctx.getImageData(0, 0, side.width, side.height), d = img.data;
-    for (let p = 0; p < d.length; p += 4) if (d[p + 3]) fn(d, p);
+  const toBitmap = async data => {
+    if ('createImageBitmap' in window) {
+      try { return await createImageBitmap(data); } catch (err) { /* 아래 캔버스로 */ }
+    }
     const out = document.createElement('canvas');
-    out.width = side.width;  out.height = side.height;
-    out.getContext('2d').putImageData(img, 0, 0);
-    return URL.createObjectURL(await new Promise(done => out.toBlob(done)));
+    out.width = data.width;  out.height = data.height;
+    out.getContext('2d').putImageData(data, 0, 0);
+    return out;
+  };
+  const toneTail = (data, fn) => {
+    const img = new ImageData(new Uint8ClampedArray(data.data), data.width, data.height), d = img.data;
+    for (let p = 0; p < d.length; p += 4) if (d[p + 3]) fn(d, p);
+    return toBitmap(img);
   };
   const bakeTail = async ({ src, silver }) => {
     const pw = Math.round(RIB.w * TAIL_PX), ph = Math.round(RIB.h * TAIL_PX);
@@ -1433,21 +1430,18 @@
         if (a < 0) return null;                          // 이쪽에는 가닥이 없다
         const cx = (a + b) / 2 / TAIL_PX;
         a = Math.max(0, a - pad);  b = Math.min(pw, b + pad);
-        const side = document.createElement('canvas');
-        side.width = b - a;  side.height = ph;
-        side.getContext('2d').drawImage(cv, a, 0, b - a, ph, 0, 0, b - a, ph);
-        const blob = await new Promise(done => side.toBlob(done));
+        const data = ctx.getImageData(a, 0, b - a, ph);
         const x0 = a / TAIL_PX, x1 = b / TAIL_PX;
-        const out = { href: URL.createObjectURL(blob), ix0: x0, ix1: x1, x0, x1, cx };
+        const out = { bmp: await toBitmap(data), k: TAIL_PX, ix0: x0, x0, x1, cx };
         if (silver) {
           // 빛을 받으면 어두운 몫이 거의 다 걷히고 살짝 차가운 흰빛이 돈다
-          out.glint = await toneTail(side, (d, p) => {
+          out.glint = await toneTail(data, (d, p) => {
             d[p]     = 255 - (255 - d[p]) * .3;
             d[p + 1] = 255 - (255 - d[p + 1]) * .28;
             d[p + 2] = 255 - (255 - d[p + 2]) * .22;
           });
           // 빛을 등지면 무늬는 남기고 푸르스름하게 가라앉는다
-          out.shade = await toneTail(side, (d, p) => {
+          out.shade = await toneTail(data, (d, p) => {
             d[p] *= .42;  d[p + 1] *= .45;  d[p + 2] *= .52;
           });
         }
@@ -1457,49 +1451,52 @@
       if (made) URL.revokeObjectURL(url);
     }
   };
-  // 굽지 못하면 (그림을 캔버스에서 읽지 못하는 브라우저) svg 를 그대로 반씩 잘라 쓴다
-  const rawTail = ({ src }) => RIB.x.map((x0, k) => ({
-    href: src, ix0: 0, ix1: RIB.w, x0: k * RIB.w / 2, x1: (k + 1) * RIB.w / 2,
-    cx: x0 + RIB.bw / 2
-  }));
+  // 굽지 못하면 (그림을 캔버스에서 읽지 못하는 브라우저) 그림을 그대로 반씩 잘라 쓴다
+  const rawTail = async ({ src }) => {
+    const im = new Image();
+    im.src = src;
+    await im.decode();
+    const k = (im.naturalWidth || RIB.w) / RIB.w;
+    return RIB.x.map((x0, j) => ({
+      bmp: im, k, ix0: 0, x0: j * RIB.w / 2, x1: (j + 1) * RIB.w / 2, cx: x0 + RIB.bw / 2
+    }));
+  };
 
-  // 구운 그림을 가닥에 입힌다. 조각마다 그림의 가로 한 칸만 보이게 잘라 둔다
+  /* 띠 캔버스의 처음 크기 : 그림 폭에 양옆으로 side 씩, 길이에 bottom 만큼 더 (꼬리 좌표).
+     매 프레임 그려질 범위의 한가운데로 캔버스를 옮기고, 거세게 날려 모자라면 키운다 (drawRib) */
+  const RIBPAD = { side: 50, bottom: 24 };
+  /* 캔버스 해상도 : 꼬리 단위당 픽셀. 화면 픽셀에 맞추되 (기기 배율은 2 까지)
+     휠로 당겨 보는 만큼 미리 키운다. 구운 그림보다 촘촘할 까닭은 없어 TAIL_PX
+     에서 멈추고, 메모리를 생각해 3 에서 멈춘다 (가장 당겼을 때 살짝 무르다) */
+  const ribRes = () => {
+    const zq = targetZoom > 1.7 ? 2.4 : targetZoom > 1.15 ? 1.7 : 1;
+    return Math.min(3, TAIL_PX,
+                    kwPx / RIB.w * Math.min(2, window.devicePixelRatio || 1) * zq);
+  };
+  const fitRib = (r, res) => {
+    const cv = r.canvas, u = kwPx / RIB.w;
+    cv.width = Math.ceil(r.W * res);
+    cv.height = Math.ceil(r.H * res);
+    cv.style.width = `${cv.width / res * u}px`;
+    cv.style.height = `${cv.height / res * u}px`;
+    r.ctx = cv.getContext('2d');
+    r.ctx.imageSmoothingQuality = 'medium';     // 구운 그림(단위당 4px)을 줄여 찍으니 밉맵을 쓴다
+    r.res = res;
+    r.u = u;
+  };
+
+  // 구운 그림을 가닥에 입힌다. 그리는 건 drawRib 이 매 프레임 한다
   const dressRib = (r, side) => {
-    if (!side) return;                                   // 가닥이 없는 쪽은 계속 가려 둔다
+    if (!side) return;                                   // 가닥이 없는 쪽은 계속 비워 둔다
     r.cx = side.cx;
     r.rope.forEach((p, n) => { p.x = p.ox = side.cx;  p.y = p.oy = n * RSEG; });
-    const len = RSEG / r.sub;
-    const place = (image, href) => {
-      image.setAttribute('href', href);
-      image.setAttribute('x', side.ix0);
-      image.setAttribute('y', 0);
-      image.setAttribute('width', side.ix1 - side.ix0);
-      image.setAttribute('height', RIB.h);
-    };
-    // 은색 천 : 밑그림 위에 어두운 판, 그 위에 밝은 판을 겹쳐 두고 조각마다 비치는 정도만 바꾼다
-    const layer = (view, href) => {
-      const image = document.createElementNS(SVGNS, 'image');
-      image.setAttribute('preserveAspectRatio', 'none');
-      image.setAttribute('opacity', 0);
-      place(image, href);
-      view.appendChild(image);
-      return image;
-    };
     r.silver = !!side.glint;
-    r.parts.forEach((part, m) => {
-      // 0번 조각은 맨 윗줄 한 가닥(.6)만 천 속으로 늘여 물린다
-      const top = m ? (m - 1) * len : 0;
-      const bottom = m ? Math.min(RIB.h, m * len + OV) : .6;
-      const box = [side.x0, top, side.x1 - side.x0, bottom - top];
-      ['x', 'y', 'width', 'height'].forEach((key, j) => part.view.setAttribute(key, box[j]));
-      part.view.setAttribute('viewBox', box.join(' '));
-      place(part.image, side.href);
-      if (r.silver) {
-        part.shade = layer(part.view, side.shade);
-        part.glint = layer(part.view, side.glint);
-      }
-    });
-    r.svg.style.visibility = '';
+    // 처음 크기는 가만히 매달렸을 때보다 조금 넉넉히. 모자라면 drawRib 이 키운다
+    r.W = side.x1 - side.x0 + 2 * RIBPAD.side;
+    r.H = TUCK + RIB.h + RIBPAD.bottom;
+    r.res = 0;
+    r.T = new Float64Array((r.sub * (RN - 1) + 1) * 9);
+    r.side = side;
   };
 
   /* 꼬리는 접혀 있을 때부터 표지 밑으로 보이므로 포스터를 기다리지 않고
@@ -1512,7 +1509,7 @@
       try {
         sides = await bakeTail(TAILS[i]);
       } catch (err) {
-        sides = rawTail(TAILS[i]);
+        try { sides = await rawTail(TAILS[i]); } catch (e2) { continue; }
       }
       c.ribs.forEach((r, k) => dressRib(r, sides[k]));
     }
@@ -2226,15 +2223,12 @@
        결은 띠 한가운데가 아니라 '바깥쪽 모서리' 에서 읽는다. 한가운데에서
        읽으면 바로 그 바깥 모서리가 천 끝과 어긋나는데, 어긋나는 몫을
        안쪽 모서리로 옮겨 두면 거기는 천 속으로 20 넘게 물려 있어 안 보인다. */
-    let tilt = 0;
+    if (!r.side) return;                              // 그림을 아직 못 구웠다
+    let tilt = 0, rise = 0, depth = 0;
     if (warp) {
       const w = warp(((k === 0 ? 0 : RIB.w) + offset) / RIB.w);
-      r.svg.style.transform = `translate3d(0,${w.rise.toFixed(2)}px,${w.depth.toFixed(2)}px)`;
-      tilt = w.tilt;
-    } else if (r.svg.style.transform) {
-      r.svg.style.transform = '';
+      rise = w.rise;  depth = w.depth;  tilt = w.tilt;
     }
-    if (r.svg.style.transformOrigin) r.svg.style.transformOrigin = '';
     /* 접혀 있을 때 칸이 부채처럼 기운 만큼 띠는 거꾸로 돌려 세운다.
        띠는 매달린 천이라 칸을 따라 같이 기울면 막대처럼 뻣뻣해 보인다.
        조금(1.5 할)만 남겨 바람결에 칸과 함께 흔들리는 맛은 둔다. */
@@ -2301,33 +2295,76 @@
        얼마나 맞는지. 면은 앞뒤 모두 은색이라 뒤집혀도 같이 빛난다.
        면 방향 = fc × 화면 밖 + fs × 띠의 가로축 (진행 방향 dx·dy 에 수직).
        솔기 쪽(fr < 1)은 정면을 볼 때의 세기(SILVER_H[2])와 섞는다 */
-    const shine = (part, fc, fs, fr, dx, dy) => {
+    const shine = (fc, fs, fr, dx, dy) => {
       const dl = Math.hypot(dx, dy) || 1, bx = dy / dl, by = -dx / dl;
       const twisted = Math.abs(fc * SILVER_H[2] + fs * (bx * SILVER_H[0] + by * SILVER_H[1]))
                     / (Math.hypot(fc, fs) || 1);
-      const g = SILVER_H[2] + (twisted - SILVER_H[2]) * fr;
-      part.glint.setAttribute('opacity', (smoothstep(SILVER.glint[0], SILVER.glint[1], g) * SILVER.glow).toFixed(2));
-      part.shade.setAttribute('opacity', ((1 - smoothstep(SILVER.shade[0], SILVER.shade[1], g)) * SILVER.dark).toFixed(2));
+      return SILVER_H[2] + (twisted - SILVER_H[2]) * fr;
     };
-    /* 조각 하나 = 그림의 가로 한 칸 [top, top + len] 을 줄의 두 점 사이에 붙인다.
-       그림 좌표 (gx, gy) → 화면 :  시작점 + (gy - top) × 진행 방향 + (gx - cx) × 가로축 */
-    const fx = v => v.toFixed(4), fp = v => v.toFixed(2);
-    const put = (part, a, b, c, d, e, f) =>
-      part.g.setAttribute('transform', `matrix(${fx(a)} ${fx(b)} ${fx(c)} ${fx(d)} ${fp(e)} ${fp(f)})`);
+
+    /* 조각 하나 = 그림의 가로 한 칸 [top, bottom] 을 줄의 두 점 사이에 붙인다.
+       그림 좌표 (gx, gy) → 꼬리 좌표 :  (a·gx + c·gy + e,  b·gx + d·gy + f)
+       조각마다 이 값을 먼저 모아(T) 네 귀퉁이로 그려질 범위를 잰 뒤 그린다 */
+    const T = r.T, side = r.side, gx = side.x0, gw = side.x1 - side.x0;
+    let n9 = 0, bl = Infinity, br = -Infinity, bt = Infinity, bb = -Infinity;
+    const keep = (a, b, c, d, e, f, top, bottom, g) => {
+      T[n9] = a;  T[n9 + 1] = b;  T[n9 + 2] = c;  T[n9 + 3] = d;  T[n9 + 4] = e;  T[n9 + 5] = f;
+      T[n9 + 6] = top;  T[n9 + 7] = bottom;  T[n9 + 8] = g;  n9 += 9;
+      for (let j = 0; j < 4; j++) {
+        const u = j & 1 ? gx + gw : gx, v = j & 2 ? bottom : top;
+        const x = a * u + c * v + e, y = b * u + d * v + f;
+        if (x < bl) bl = x;  if (x > br) br = x;  if (y < bt) bt = y;  if (y > bb) bb = y;
+      }
+    };
     along(0);
-    // 0번 조각 : 맨 윗줄을 천 속으로 곧게 늘여 물린다 (연이 휘고 기울어도 틈이 안 뜬다)
+    // 0번 조각 : 맨 윗줄(.6)을 천 속으로 곧게 늘여 물린다 (연이 휘고 기울어도 틈이 안 뜬다)
     {
       const a = qnx * qw, b = qny * qw, dy = TUCK / .6;
-      put(r.parts[0], a, b, 0, dy, qx - r.cx * a, qy - r.cx * b - TUCK);
+      keep(a, b, 0, dy, qx - r.cx * a, qy - r.cx * b - TUCK, 0, .6, -1);
     }
-    const len = RSEG / r.sub;
-    for (let m = 1; m < r.parts.length; m++) {
-      const sx = qx, sy = qy, snx = qnx, sny = qny, sw = qw, sfc = qfc, sfs = qfs, sfr = qfr;
+    const len = RSEG / r.sub, count = r.sub * (RN - 1);
+    for (let m = 1; m <= count; m++) {
+      const sx0 = qx, sy0 = qy, snx = qnx, sny = qny, sw0 = qw, sfc = qfc, sfs = qfs, sfr = qfr;
       along(m / r.sub);
-      const a = (snx + qnx) / 2 * (sw + qw) / 2, b = (sny + qny) / 2 * (sw + qw) / 2;
-      const c = (qx - sx) / len, d = (qy - sy) / len, top = (m - 1) * len;
-      put(r.parts[m], a, b, c, d, sx - r.cx * a - top * c, sy - r.cx * b - top * d);
-      if (r.silver) shine(r.parts[m], (sfc + qfc) / 2, (sfs + qfs) / 2, (sfr + qfr) / 2, c, d);
+      const a = (snx + qnx) / 2 * (sw0 + qw) / 2, b = (sny + qny) / 2 * (sw0 + qw) / 2;
+      const c = (qx - sx0) / len, d = (qy - sy0) / len, top = (m - 1) * len;
+      // 이음매가 벌어져 보이지 않게 아래 조각과 OV 만큼 겹친다
+      keep(a, b, c, d, sx0 - r.cx * a - top * c, sy0 - r.cx * b - top * d,
+           top, Math.min(RIB.h, m * len + OV),
+           r.silver ? shine((sfc + qfc) / 2, (sfs + qfs) / 2, (sfr + qfr) / 2, c, d) : -1);
+    }
+
+    /* 캔버스 : 그려질 범위가 다 들어가게, 그 한가운데로 옮겨 둔다.
+       모자라면 넉넉히 키우고 (줄어들 때는 그대로 둔다), 해상도가 바뀌면 새로 잡는다.
+       (ox, oy) = 캔버스 왼쪽 위 모서리의 꼬리 좌표 */
+    const res = ribRes(), needW = br - bl + 4, needH = bb - bt + 4;
+    if (needW > r.W || needH > r.H) {
+      r.W = Math.max(r.W, needW * 1.15);
+      r.H = Math.max(r.H, needH * 1.15);
+      r.res = 0;
+    }
+    if (r.res !== res) fitRib(r, res);
+    const ox = (bl + br - r.W) / 2, oy = (bt + bb - r.H) / 2;
+    r.canvas.style.transform = `translate3d(${(ox * r.u).toFixed(2)}px,` +
+      `${(oy * r.u + rise).toFixed(2)}px,${depth.toFixed(2)}px)`;
+    const ctx = r.ctx;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, r.canvas.width, r.canvas.height);
+
+    // 꼬리 좌표 → 캔버스 픽셀 : (꼬리 좌표 - 모서리) × res.
+    // 은색 천은 밑그림 위에 어두운 판, 그 위에 밝은 판을 비치는 만큼 겹친다
+    const kp = side.k, sx = (side.x0 - side.ix0) * kp, sw = (side.x1 - side.x0) * kp;
+    for (let o = 0; o < n9; o += 9) {
+      const top = T[o + 6], gh = T[o + 7] - top, sy = top * kp, sh = gh * kp, g = T[o + 8];
+      ctx.setTransform(res * T[o], res * T[o + 1], res * T[o + 2], res * T[o + 3],
+                       res * (T[o + 4] - ox), res * (T[o + 5] - oy));
+      ctx.drawImage(side.bmp, sx, sy, sw, sh, gx, top, gw, gh);
+      if (g < 0) continue;
+      const dark = (1 - smoothstep(SILVER.shade[0], SILVER.shade[1], g)) * SILVER.dark;
+      const glow = smoothstep(SILVER.glint[0], SILVER.glint[1], g) * SILVER.glow;
+      if (dark > .004) { ctx.globalAlpha = dark;  ctx.drawImage(side.shade, sx, sy, sw, sh, gx, top, gw, gh); }
+      if (glow > .004) { ctx.globalAlpha = glow;  ctx.drawImage(side.glint, sx, sy, sw, sh, gx, top, gw, gh); }
+      ctx.globalAlpha = 1;
     }
   };
 
