@@ -976,6 +976,9 @@ body {
 @media (min-width: 761px) {
   .reel { --reel-c: 140px; }
 }
+/* 전시용 세로 모니터 (exhibit/, html.exhibit) : 화면 아래 끝이 곧 모니터 테두리라
+   폰에서보다 얼레가 바닥에 붙어 보인다. 18px 올린다 */
+.exhibit .reel { bottom: calc(var(--menu-inset) + 12px - var(--reel-c) * .2); }
 @media (prefers-reduced-motion: reduce) {
   .reel.invite .reel-tap-ring { opacity: .8; transform: scale(3.8); }
 }
@@ -1282,6 +1285,60 @@ body .skydbg-open {
     .info-panel { max-height: min(100svh - 112px, 2 * 100svh - 100lvh - 40px); }
   }
 }
+
+/* 첫 화면 로고 인트로 : 갤러리와 같다 (그림은 index.html, 움직임은 intro.js).
+   html.loading 동안에는 하늘 위에 로고만 뜨고 연·얼레·메뉴(.sky)는 숨어 있다.
+   연이 쓸 것이 다 받아지면 yeon.js 가 .loading 을 떼어 로고가 걷히고 연이 나타난다.
+   로고 색(--loader-ink)은 index.html 이 하늘 밝기에 맞춰 준다 */
+#loader {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  --pop-dur: 520ms;
+  transition: opacity .7s, visibility 0s .7s;
+}
+html:not(.loading) #loader { opacity: 0; visibility: hidden; pointer-events: none; }
+.loader-stage { width: 100%; display: flex; justify-content: center; pointer-events: none; }
+#loader .logo {
+  display: block;
+  width: min(26vw, 270px);
+  height: auto;
+  overflow: visible;
+  transform: translateY(-11.482%);
+}
+@media (max-width: 760px) { #loader .logo { width: 40vw; } }
+#loader .word path,
+#loader .ball .ink { fill: var(--loader-ink, #424243); }
+#loader .ball .paper { fill: none; }
+#loader .shadow { fill: #000; }
+#loader .ltr { opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; }
+#loader .ltr.in { animation: letter-pop var(--pop-dur) cubic-bezier(.2, .72, .24, 1) forwards; }
+@keyframes letter-pop {
+  0%   { opacity: 0; transform: translateY(15px) scale(1.16, .58); }
+  38%  { opacity: 1; transform: translateY(-4.5px) scale(.92, 1.12); }
+  62%  { opacity: 1; transform: translateY(1.6px) scale(1.05, .95); }
+  82%  { transform: translateY(-.6px) scale(.985, 1.015); }
+  100% { opacity: 1; transform: translateY(0) scale(1, 1); }
+}
+#loader .word { transform-box: view-box; transform-origin: 50% 100%; }
+#loader .word.kick { animation: word-kick 520ms cubic-bezier(.2, .7, .3, 1) both; }
+@keyframes word-kick {
+  0%   { transform: scale(1, 1); }
+  22%  { transform: scale(1.022, .962); }
+  52%  { transform: scale(.992, 1.016); }
+  78%  { transform: scale(1.004, .995); }
+  100% { transform: scale(1, 1); }
+}
+#loader .ball { opacity: 0; }
+.is-ready #loader .ball, .no-motion #loader .ball { opacity: 1; }
+.no-motion #loader .ltr { opacity: 1; animation: none; transform: none; }
+.no-motion #loader .word.kick { animation: none; }
+
+.sky { transition: opacity .8s ease, visibility 0s; }
+html.loading .sky { opacity: 0; visibility: hidden; transition: none; }
 
 /* 손가락·마우스로 다니는 동안에는 포커스 테두리를 그리지 않는다 (키보드로 다닐 때만).
    작품 창을 닫으면 포커스가 맨 앞 연 버튼으로 돌아가며 테두리가 이어 그려져,

@@ -11,7 +11,7 @@
   const ball    = document.getElementById('ball');
   const shadow  = document.getElementById('shadow');
   const word    = document.getElementById('word');
-  const stage   = document.getElementById('stage');
+  const stage   = svg.parentElement;       // 로고를 감싼 칸 (메인 페이지엔 #stage 가 따로 있어 id 로 찾지 않는다)
   const letters = Array.from(word.querySelectorAll('.ltr'));
   const root    = document.documentElement;
 

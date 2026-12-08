@@ -1483,8 +1483,12 @@
       c.ribs.forEach((r, k) => dressRib(r, sides[k]));
     }
   };
-  if ('requestIdleCallback' in window) requestIdleCallback(dressTails, { timeout: 1500 });
-  else setTimeout(dressTails, 800);
+  /* 첫 화면에 연을 보여도 될 만큼 받아졌는지 (맨 아래 로고 인트로가 기다린다).
+     cover = 표지 천 그림, tails = 꼬리 굽기가 끝났다 */
+  const firstView = { cover: false, tails: false };
+  const tailsBaked = () => dressTails().finally(() => { firstView.tails = true; });
+  if ('requestIdleCallback' in window) requestIdleCallback(tailsBaked, { timeout: 1500 });
+  else setTimeout(tailsBaked, 800);
 
   /* 접혀 있을 때 뒤 연들이 표지 뒤에서 살짝씩 비어져 나와 흔들린다.
      움직임을 줄이도록 설정한 기기에서는 바람도 없으니 예전처럼 감춰 둔다. */
@@ -3375,8 +3379,9 @@
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
         gl.useProgram(program);          // 연살 쪽 프로그램이 켜져 있을 수 있다
         gl.uniform1i(gl.getUniformLocation(program,unit ? 'backInk':'frontInk'),unit);
-        loaded++;
+        if (++loaded === 2) firstView.cover = true;
       };
+      image.onerror = () => { firstView.cover = true; };   // 못 받으면 css 면이 대신 보인다
       image.src = file;
     }
     gl.enable(gl.DEPTH_TEST);
@@ -3469,6 +3474,7 @@
     };
   }
   const bendCover = !reduce && makeCoverMesh();
+  if (!bendCover) firstView.cover = true;            // 천 대신 css 면(이미 받아진 <img>)이 보인다
   /* 움직임을 줄이도록 설정한 기기에서는 결을 그리는 쪽이 아예 돌지 않는다
      (아래 루프의 drawTrainMesh 도 drawSheet 도 !reduce 안에 묶여 있다).
      그런데 makeSheet 는 원본 <img> 를 감추고 그 자리에 canvas 를 세우므로,
@@ -4547,4 +4553,43 @@
 
   measure();
   raf = requestAnimationFrame(frame);
+
+  /* 첫 화면 : 갤러리처럼 로고 인트로(intro.js)를 돌리다가 연이 쓸 것 — 페이지의 그림,
+     글꼴, 표지 천, 꼬리, 뒤 연 포스터 — 이 다 받아지면 로고를 걷고 연을 보인다.
+     html.loading 동안 연·얼레·메뉴는 숨어 있다 (yeon.css). 로고는 한 바퀴를 다 돌고
+     1 초 쉰 뒤에야 걷힌다. 그때까지 덜 받아졌으면 한 바퀴 더 돈다.
+     아주 느린 망에서도 15 초가 지나면 받아진 만큼으로 연을 보인다 */
+  if (document.getElementById('loader') && rootEl.classList.contains('loading')) {
+    loadPosters();                                  // 포스터도 기다리므로 바로 받기 시작한다
+    const allIn = () => document.readyState === 'complete'
+      && /\bwf-(active|inactive)\b/.test(rootEl.className)     // Adobe 글꼴이 끝났다 (실패 포함)
+      && firstView.cover && firstView.tails
+      && cars.every(({ img }) => img.complete);
+    const bootAt = performance.now();
+    const ready = new Promise(resolve => {
+      const check = () => (allIn() || performance.now() - bootAt > 15000)
+        ? resolve() : setTimeout(check, 150);
+      check();
+    });
+    const lapDone = () => new Promise(resolve => {
+      const rest = () => setTimeout(resolve, 1000);
+      if (rootEl.classList.contains('is-done')) return rest();
+      new MutationObserver((records, watcher) => {
+        if (!rootEl.classList.contains('is-done')) return;
+        watcher.disconnect();
+        rest();
+      }).observe(rootEl, { attributes: true, attributeFilter: ['class'] });
+    });
+    (async () => {
+      let arrived = false;
+      ready.then(() => { arrived = true; });
+      for (;;) {
+        await lapDone();
+        if (arrived) break;
+        if (reduce || !window.__intro?.play) { await ready; break; }
+        window.__intro.play();
+      }
+      rootEl.classList.remove('loading');
+    })();
+  }
 })();
