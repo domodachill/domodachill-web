@@ -742,12 +742,13 @@
 
   /* tail1~7 : 포스터마다 아래에 매달리는 꼬리 그림. 포스터와 같은 폭(210.59)이고
      왼쪽 절반과 오른쪽 절반에 한 가닥씩 그려져 있다 (구슬, 비눗방울, 털, 별 …).
-     null = 꼬리도 설명창도 없는 칸 (뒤표지) */
-  const TAILS = ['yeon/tail1.svg', 'yeon/tail2.svg', 'yeon/tail3.svg', 'yeon/tail4.svg',
-                 'yeon/tail5.svg', 'yeon/tail6.svg', 'yeon/tail7.svg', null];
+     null = 꼬리도 설명창도 없는 칸 (뒤표지).  silver : 은색 천처럼 빛을 받아 번쩍인다 (SILVER) */
+  const TAILS = [{ src: 'yeon/tail1.svg' }, { src: 'yeon/tail2.svg' }, { src: 'yeon/tail3.svg' },
+                 { src: 'yeon/tail4.svg' }, { src: 'yeon/tail5.svg' }, { src: 'yeon/tail6.svg' },
+                 { src: 'yeon/tail7.svg', silver: true }, null];
   // bw·x : 그림을 다 굽기 전, 또는 굽지 못했을 때 가닥이 매달리는 자리
   const RIB = { w: 210.59, h: 257.59, bw: 20.7, x: [0, 189.89] };
-  /* 꼬리 그림은 줄(rope)을 따라 휘어 매달린다. 마디 사이를 RSUB 조각으로 더 잘게
+  /* 꼬리 그림은 줄(rope)을 따라 휘어 매달린다. 마디 사이를 RSUB 조각(은색 천은 SILVER.sub)으로 더 잘게
      나눠, 조각마다 그림의 가로 한 칸을 그 자리의 기울기대로 붙인다.
      꺾이는 이음매가 벌어져 보이지 않게 조각끼리 OV 만큼 겹친다. */
   const RSUB = 3, OV = 1.2;
@@ -756,6 +757,24 @@
      구슬·별·하트가 그만큼 눌리면 그림이 거의 사라져서 덜 줄인다 */
   const TAIL_TWIST = .45;
   const TUCK = 24;          // 맨 윗마디를 천 속으로 물려 두는 깊이 (연이 휘어도 틈이 안 뜬다)
+  /* 은색 천 : 띠는 줄을 축으로 비틀리며(띠가 납작해지는 그 각도) 휘어 있다.
+     조각마다 천의 면이 어디를 보는지 구해, 빛(왼쪽 위 앞)을 눈 쪽으로 튕겨 내는
+     각도에 가까우면 밝게 번쩍이고, 빛을 등지거나 모로 서면 어두워진다.
+     비틀림이 줄을 따라 물결쳐 내려가므로 빛도 띠를 타고 흘러내린다.
+       light : 빛이 오는 쪽 (x 오른쪽, y 아래, z 화면 밖)
+       glint : 반사가 이 범위(면과 반사 방향의 일치도)에 들면 번쩍이기 시작해 끝값에서 가장 밝다
+       glow  : 가장 밝을 때 밝은 판을 덮는 정도
+       shade : 이 범위보다 어긋나면 어두운 판이 짙어지고,  dark : 가장 어두울 때 덮는 정도
+       sub   : 마디 사이 조각 수. 조각 안은 밝기가 하나라, 잘게 나눠 이웃 조각과의
+               밝기 차를 작게 해야 계단(가로 줄무늬) 없이 빛이 매끈하게 번진다.
+               범위(glint·shade)를 넓게 잡는 것도 같은 까닭이다 */
+  const SILVER = { light: [-.8, -.6, .6], glint: [.5, .97], glow: .8, shade: [.15, .85], dark: .55,
+                   sub: 14 };
+  const SILVER_H = (() => {                // 빛과 눈(0, 0, 1)의 한가운데 = 반사가 눈으로 오는 면의 방향
+    const [x, y, z] = SILVER.light, l = Math.hypot(x, y, z);
+    const h = [x / l, y / l, z / l + 1], hl = Math.hypot(...h);
+    return h.map(v => v / hl);
+  })();
   const PERSP = 1500;                                 // yeon.css 의 perspective 와 같게
   const RN = 9, RSEG = RIB.h / (RN - 1);
   const RIM = 2;            // 띠를 천 끝에서 들여 두는 몫 (폭의 1%)
@@ -1339,8 +1358,9 @@
       svg.setAttribute('class', 'rib');
       svg.setAttribute('viewBox', `0 0 ${RIB.w} ${RIB.h}`);
       svg.style.visibility = 'hidden';
-      const parts = [];
-      for (let m = 0; m <= RSUB * (RN - 1); m++) {
+      // 은색 천은 조각마다 밝기가 달라 조각이 굵으면 경계가 줄무늬로 드러난다 → 더 잘게
+      const sub = TAILS[i].silver ? SILVER.sub : RSUB, parts = [];
+      for (let m = 0; m <= sub * (RN - 1); m++) {
         const g = document.createElementNS(SVGNS, 'g');
         const view = document.createElementNS(SVGNS, 'svg');
         const image = document.createElementNS(SVGNS, 'image');
@@ -1354,9 +1374,9 @@
       const cx = x0 + RIB.bw / 2, rope = [], node = [];
       for (let n = 0; n < RN; n++) {
         rope.push({ x: cx, y: n * RSEG, ox: cx, oy: n * RSEG });
-        node.push({ x: 0, y: 0, nx: 1, ny: 0, w: 1 });
+        node.push({ x: 0, y: 0, nx: 1, ny: 0, w: 1, fc: 1, fs: 0, fr: 0 });
       }
-      return { svg, parts, rope, node, cx };
+      return { svg, parts, sub, rope, node, cx };
     });
     train.appendChild(el);
     return { el, img, ribs, bare: false, x: 0, y: 0, z: 0, rotZ: 0, hov: 1,
@@ -1368,8 +1388,19 @@
      수십 번 다시 그려야 해서 무겁다. 한 번 비트맵으로 구워 두고, 왼쪽·오른쪽
      가닥이 실제로 그려진 폭을 재서 그 한가운데를 줄이 매달릴 자리(cx)로 쓴다.
      가닥마다 { href, ix0, ix1 : 비트맵이 놓이는 가로 범위,
-                x0, x1 : 보이게 둘 가로 범위,  cx : 매달리는 자리 } (꼬리 좌표) */
-  const bakeTail = async src => {
+                x0, x1 : 보이게 둘 가로 범위,  cx : 매달리는 자리 } (꼬리 좌표)
+     은색 천이면 빛을 받은 판(glint)과 빛을 등진 판(shade)을 하나씩 더 굽는다.
+     둘 다 무늬(줄무늬 그라데이션)는 그대로 두고 밝기만 옮긴 것이다. */
+  const toneTail = async (side, fn) => {
+    const ctx = side.getContext('2d');
+    const img = ctx.getImageData(0, 0, side.width, side.height), d = img.data;
+    for (let p = 0; p < d.length; p += 4) if (d[p + 3]) fn(d, p);
+    const out = document.createElement('canvas');
+    out.width = side.width;  out.height = side.height;
+    out.getContext('2d').putImageData(img, 0, 0);
+    return URL.createObjectURL(await new Promise(done => out.toBlob(done)));
+  };
+  const bakeTail = async ({ src, silver }) => {
     const pw = Math.round(RIB.w * TAIL_PX), ph = Math.round(RIB.h * TAIL_PX);
     const doc = new DOMParser().parseFromString(await (await fetch(src)).text(), 'image/svg+xml');
     // 크기가 박혀 있지 않은 svg 는 캔버스에 못 그리거나 작게 그려 흐려지는 브라우저가 있다
@@ -1401,14 +1432,27 @@
         side.getContext('2d').drawImage(cv, a, 0, b - a, ph, 0, 0, b - a, ph);
         const blob = await new Promise(done => side.toBlob(done));
         const x0 = a / TAIL_PX, x1 = b / TAIL_PX;
-        return { href: URL.createObjectURL(blob), ix0: x0, ix1: x1, x0, x1, cx };
+        const out = { href: URL.createObjectURL(blob), ix0: x0, ix1: x1, x0, x1, cx };
+        if (silver) {
+          // 빛을 받으면 어두운 몫이 거의 다 걷히고 살짝 차가운 흰빛이 돈다
+          out.glint = await toneTail(side, (d, p) => {
+            d[p]     = 255 - (255 - d[p]) * .3;
+            d[p + 1] = 255 - (255 - d[p + 1]) * .28;
+            d[p + 2] = 255 - (255 - d[p + 2]) * .22;
+          });
+          // 빛을 등지면 무늬는 남기고 푸르스름하게 가라앉는다
+          out.shade = await toneTail(side, (d, p) => {
+            d[p] *= .42;  d[p + 1] *= .45;  d[p + 2] *= .52;
+          });
+        }
+        return out;
       }));
     } finally {
       URL.revokeObjectURL(url);
     }
   };
   // 굽지 못하면 (그림을 캔버스에서 읽지 못하는 브라우저) svg 를 그대로 반씩 잘라 쓴다
-  const rawTail = src => RIB.x.map((x0, k) => ({
+  const rawTail = ({ src }) => RIB.x.map((x0, k) => ({
     href: src, ix0: 0, ix1: RIB.w, x0: k * RIB.w / 2, x1: (k + 1) * RIB.w / 2,
     cx: x0 + RIB.bw / 2
   }));
@@ -1418,19 +1462,36 @@
     if (!side) return;                                   // 가닥이 없는 쪽은 계속 가려 둔다
     r.cx = side.cx;
     r.rope.forEach((p, n) => { p.x = p.ox = side.cx;  p.y = p.oy = n * RSEG; });
-    const len = RSEG / RSUB;
-    r.parts.forEach(({ view, image }, m) => {
-      // 0번 조각은 맨 윗줄 한 가닥(.6)만 천 속으로 늘여 물린다
-      const top = m ? (m - 1) * len : 0;
-      const bottom = m ? Math.min(RIB.h, m * len + OV) : .6;
-      const box = [side.x0, top, side.x1 - side.x0, bottom - top];
-      ['x', 'y', 'width', 'height'].forEach((key, j) => view.setAttribute(key, box[j]));
-      view.setAttribute('viewBox', box.join(' '));
-      image.setAttribute('href', side.href);
+    const len = RSEG / r.sub;
+    const place = (image, href) => {
+      image.setAttribute('href', href);
       image.setAttribute('x', side.ix0);
       image.setAttribute('y', 0);
       image.setAttribute('width', side.ix1 - side.ix0);
       image.setAttribute('height', RIB.h);
+    };
+    // 은색 천 : 밑그림 위에 어두운 판, 그 위에 밝은 판을 겹쳐 두고 조각마다 비치는 정도만 바꾼다
+    const layer = (view, href) => {
+      const image = document.createElementNS(SVGNS, 'image');
+      image.setAttribute('preserveAspectRatio', 'none');
+      image.setAttribute('opacity', 0);
+      place(image, href);
+      view.appendChild(image);
+      return image;
+    };
+    r.silver = !!side.glint;
+    r.parts.forEach((part, m) => {
+      // 0번 조각은 맨 윗줄 한 가닥(.6)만 천 속으로 늘여 물린다
+      const top = m ? (m - 1) * len : 0;
+      const bottom = m ? Math.min(RIB.h, m * len + OV) : .6;
+      const box = [side.x0, top, side.x1 - side.x0, bottom - top];
+      ['x', 'y', 'width', 'height'].forEach((key, j) => part.view.setAttribute(key, box[j]));
+      part.view.setAttribute('viewBox', box.join(' '));
+      place(part.image, side.href);
+      if (r.silver) {
+        part.shade = layer(part.view, side.shade);
+        part.glint = layer(part.view, side.glint);
+      }
     });
     r.svg.style.visibility = '';
   };
@@ -2195,8 +2256,8 @@
       const freedom = clamp(n / 3, 0, 1);
       const nx = 1 + (ty / tl - 1) * freedom, ny = -tx / tl * freedom;
       // 비틀리면 화면에서 납작해진다 → 띠가 뒤집히는 느낌
-      const twist = TAIL_TWIST + (1 - TAIL_TWIST)
-                  * Math.abs(Math.cos(r.ph * .42 - n * 0.52 + i * 1.3 + k * 2.1));
+      const th = r.ph * .42 - n * 0.52 + i * 1.3 + k * 2.1;
+      const twist = TAIL_TWIST + (1 - TAIL_TWIST) * Math.abs(Math.cos(th));
       const p = r.rope[n], d = p.x + offset - ax, h = Math.max(p.y, 0);
       const o = node[n];
       o.x = ax + d * cs - h * sn;
@@ -2204,9 +2265,17 @@
       o.nx = nx * cs - ny * sn;
       o.ny = nx * sn + ny * cs;
       o.w = 1 + (twist - 1) * freedom;
+      /* 면이 비틀린 방향 (cos·sin)과 비틀림이 풀린 정도(fr).
+         솔기 쪽은 비틀리지 않고 정면을 보다가 세 마디에 걸쳐 풀린다. 그 섞음은
+         방향이 아니라 빛의 세기끼리 한다 (shine). 방향끼리 섞으면 비틀린 면이
+         정면의 정반대를 볼 때 섞인 방향이 0 을 지나며 홱 뒤집혀 조각마다
+         밝기가 번갈아 튄다 (가로 줄무늬) */
+      o.fc = Math.cos(th);
+      o.fs = Math.sin(th);
+      o.fr = freedom;
     }
     /* 마디 사이는 Catmull-Rom 으로 이어 매끈하게 휜다. s 는 마디 번호 (소수) */
-    let qx = 0, qy = 0, qnx = 0, qny = 0, qw = 0;
+    let qx = 0, qy = 0, qnx = 0, qny = 0, qw = 0, qfc = 1, qfs = 0, qfr = 0;
     const along = s => {
       const n = Math.min(RN - 2, Math.floor(s)), t = s - n, t2 = t * t, t3 = t2 * t;
       const p0 = node[Math.max(0, n - 1)], p1 = node[n], p2 = node[n + 1],
@@ -2218,6 +2287,21 @@
       qnx = p1.nx + (p2.nx - p1.nx) * t;
       qny = p1.ny + (p2.ny - p1.ny) * t;
       qw = p1.w + (p2.w - p1.w) * t;
+      qfc = p1.fc + (p2.fc - p1.fc) * t;
+      qfs = p1.fs + (p2.fs - p1.fs) * t;
+      qfr = p1.fr + (p2.fr - p1.fr) * t;
+    };
+    /* 은색 천의 빛 : 비틀린 만큼 돈 면의 방향과 반사 방향(SILVER_H)이
+       얼마나 맞는지. 면은 앞뒤 모두 은색이라 뒤집혀도 같이 빛난다.
+       면 방향 = fc × 화면 밖 + fs × 띠의 가로축 (진행 방향 dx·dy 에 수직).
+       솔기 쪽(fr < 1)은 정면을 볼 때의 세기(SILVER_H[2])와 섞는다 */
+    const shine = (part, fc, fs, fr, dx, dy) => {
+      const dl = Math.hypot(dx, dy) || 1, bx = dy / dl, by = -dx / dl;
+      const twisted = Math.abs(fc * SILVER_H[2] + fs * (bx * SILVER_H[0] + by * SILVER_H[1]))
+                    / (Math.hypot(fc, fs) || 1);
+      const g = SILVER_H[2] + (twisted - SILVER_H[2]) * fr;
+      part.glint.setAttribute('opacity', (smoothstep(SILVER.glint[0], SILVER.glint[1], g) * SILVER.glow).toFixed(2));
+      part.shade.setAttribute('opacity', ((1 - smoothstep(SILVER.shade[0], SILVER.shade[1], g)) * SILVER.dark).toFixed(2));
     };
     /* 조각 하나 = 그림의 가로 한 칸 [top, top + len] 을 줄의 두 점 사이에 붙인다.
        그림 좌표 (gx, gy) → 화면 :  시작점 + (gy - top) × 진행 방향 + (gx - cx) × 가로축 */
@@ -2230,13 +2314,14 @@
       const a = qnx * qw, b = qny * qw, dy = TUCK / .6;
       put(r.parts[0], a, b, 0, dy, qx - r.cx * a, qy - r.cx * b - TUCK);
     }
-    const len = RSEG / RSUB;
+    const len = RSEG / r.sub;
     for (let m = 1; m < r.parts.length; m++) {
-      const sx = qx, sy = qy, snx = qnx, sny = qny, sw = qw;
-      along(m / RSUB);
+      const sx = qx, sy = qy, snx = qnx, sny = qny, sw = qw, sfc = qfc, sfs = qfs, sfr = qfr;
+      along(m / r.sub);
       const a = (snx + qnx) / 2 * (sw + qw) / 2, b = (sny + qny) / 2 * (sw + qw) / 2;
       const c = (qx - sx) / len, d = (qy - sy) / len, top = (m - 1) * len;
       put(r.parts[m], a, b, c, d, sx - r.cx * a - top * c, sy - r.cx * b - top * d);
+      if (r.silver) shine(r.parts[m], (sfc + qfc) / 2, (sfs + qfs) / 2, (sfr + qfr) / 2, c, d);
     }
   };
 
